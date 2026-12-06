@@ -34,3 +34,12 @@ def test_answer_is_served_from_chosen_ports_and_dest(docker_compose, nginxproxy)
     r = nginxproxy.get("http://virtualpaths.nginx-proxy.tld/customdest")
     assert r.status_code == 200
     assert "answer from port 10002\n" in r.text
+
+
+def test_regular_expression_path_is_included_in_nginx_config(docker_compose, nginxproxy):
+    config = nginxproxy.get_conf().decode()
+    assert "location ~ ^/por[t]$ {" in config
+
+    r = nginxproxy.get("http://virtualpaths.nginx-proxy.tld/port")
+    assert r.status_code == 200
+    assert r.text == "answer from port 10002\n"

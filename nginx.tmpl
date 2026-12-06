@@ -632,7 +632,7 @@ proxy_set_header Proxy "";
         {{- end }}
 
         {{- range $path, $vpath := $vhost }}
-            {{- if not (hasPrefix "/" $path) }}
+            {{- if not (or (hasPrefix "/" $path) (hasPrefix "~" $path)) }}
                 {{- continue }}
             {{- end }}
 

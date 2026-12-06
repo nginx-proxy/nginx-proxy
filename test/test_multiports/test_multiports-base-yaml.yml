@@ -52,3 +52,5 @@ services:
           "/customdest":
             port: 10002
             dest: "/port"
+          "~ ^/por[t]$":
+            port: 10002
