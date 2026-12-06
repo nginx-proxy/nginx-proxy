@@ -236,7 +236,7 @@ def test_custom_dhparam_is_supported_per_site(docker_compose, ca_root_certificat
     # A site specific `dhparam.pem` with DH group size of 2048-bit.
     # DH group size should not match the:
     # - 4096-bit default.
-    # - 3072-bit default, overriden by file.
+    # - 3072-bit default, overridden by file.
     should_be_equivalent_content(
         sut_container,
         "/app/dhparam/ffdhe2048.pem",
