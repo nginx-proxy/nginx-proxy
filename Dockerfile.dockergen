@@ -20,8 +20,6 @@ RUN mkdir -p '/etc/nginx/conf.d' \
     && mkdir -p '/etc/nginx/certs' \
     && mkdir -p '/usr/share/nginx/html/errors'
 
-COPY network_internal.conf /etc/nginx/
-
 COPY app nginx.tmpl LICENSE /app/
 WORKDIR /app/
 

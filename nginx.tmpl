@@ -297,13 +297,8 @@
         {{- $keepalive := $vpath.keepalive }}
     location {{ .Path }} {
         {{- if eq $vpath.network_tag "internal" }}
-            {{- if exists "/etc/nginx/network_internal.conf" }}
         # Only allow traffic from internal clients
         include /etc/nginx/network_internal.conf;
-            {{- else }}
-        # Internal network access is unavailable because network_internal.conf is missing
-        deny all;
-            {{- end }}
         {{- end }}
 
         {{ $proto := $vpath.proto }}
