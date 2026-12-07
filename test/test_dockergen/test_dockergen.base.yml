@@ -8,6 +8,7 @@ services:
     container_name: nginx
     volumes:
       - nginx_conf:/etc/nginx/conf.d:ro
+      - ${PYTEST_MODULE_PATH}/../test_internal/network_internal.conf:/etc/nginx/network_internal.conf:ro
     ports:
       - "80:80"
       - "443:443"
@@ -28,3 +29,12 @@ services:
     environment:
       WEB_PORTS: "80"
       VIRTUAL_HOST: whoami.nginx-proxy.tld
+      
+  web-internal:
+    image: web
+    expose:
+      - "81"
+    environment:
+      WEB_PORTS: "81"
+      VIRTUAL_HOST: internal.nginx-proxy.tld
+      NETWORK_ACCESS: internal
