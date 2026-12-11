@@ -23,3 +23,9 @@ def test_multipath(docker_compose, nginxproxy):
     lines = cfg.splitlines()
     web3_server_lines = [l for l in lines if re.search(r'(?m)^\s*server\s+\S*:83;\s*$', l)]
     assert len(web3_server_lines) == 1
+
+
+def test_forwards_over_standalone_ingress_network(docker_compose, nginxproxy):
+    r = nginxproxy.get("http://web4.nginx-proxy.test/port")
+    assert r.status_code == 200
+    assert r.text == "answer from port 84\n"
