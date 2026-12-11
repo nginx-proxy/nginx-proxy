@@ -88,11 +88,7 @@
     {{- $ipv6 := "" }}
     #     networks:
     {{- range sortObjectsByKeysAsc $.container.Networks "Name" }}
-        {{- /*
-             * TODO: Only ignore the "ingress" network for Swarm tasks (in case
-             * the user is not using Swarm mode and names a network "ingress").
-             */}}
-        {{- if eq .Name "ingress" }}
+        {{- if and (eq .Name "ingress") (index $.container.Labels "com.docker.swarm.task.id") }}
     #         {{ .Name }} (ignored)
             {{- continue }}
         {{- end }}

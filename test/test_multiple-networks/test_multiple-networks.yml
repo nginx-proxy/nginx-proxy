@@ -3,6 +3,8 @@ networks:
   net2:
   net3a:
   net3b:
+  ingress:
+    name: ingress
 
 services:
   nginx-proxy:
@@ -11,6 +13,7 @@ services:
       - net2
       - net3a
       - net3b
+      - ingress
 
   web1:
     image: web
@@ -42,3 +45,13 @@ services:
     networks:
       - net3a
       - net3b
+
+  web4:
+    image: web
+    expose:
+      - "84"
+    environment:
+      WEB_PORTS: "84"
+      VIRTUAL_HOST: web4.nginx-proxy.test
+    networks:
+      - ingress
