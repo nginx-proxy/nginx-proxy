@@ -652,6 +652,16 @@ proxy_set_header Proxy "";
             {{- $port := $vpath.port | default "default" | toString }}
             {{- $proto := $vpath.proto | default "http" }}
 
+            {{- $network_access := "" }}
+            {{- if hasKey $vpath "network_access" }}
+                {{- $network_access = $vpath.network_access | toString }}
+                {{- if not (eq $network_access "external" "internal") }}
+# /!\ WARNING: network_access must be "external" or "internal", got {{ toJson $vpath.network_access }} for {{ $hostname }}{{ $path }} in VIRTUAL_HOST_MULTIPORTS.
+#              Ignoring it.
+                    {{- $network_access = "" }}
+                {{- end }}
+            {{- end }}
+
             {{- $path_data := get $paths $path | default (dict) }}
             {{- $path_ports := $path_data.ports | default (dict) }}
             {{- $path_port_containers := get $path_ports $port | default (list) | concat $containers }}
@@ -664,6 +674,10 @@ proxy_set_header Proxy "";
 
             {{- if (not (hasKey $path_data "proto")) }}
                 {{- $_ := set $path_data "proto" $proto }}
+            {{- end }}
+
+            {{- if (not (hasKey $path_data "network_tag")) }}
+                {{- $_ := set $path_data "network_tag" $network_access }}
             {{- end }}
 
             {{- $_ := set $paths $path $path_data }}
@@ -748,8 +762,11 @@ proxy_set_header Proxy "";
             {{ $vpath_containers = concat $vpath_containers $vport_containers }}
         {{- end }}
 
-        {{- /* Get the NETWORK_ACCESS defined by containers w/ the same vhost, falling back to DEFAULT_NETWORK_ACCESS. */}}
-        {{- $network_tag := groupByKeys $vpath_containers "Env.NETWORK_ACCESS" | first | default $globals.config.default_network_access }}
+        {{- /*
+             * Get the network_access defined for this path in VIRTUAL_HOST_MULTIPORTS, then the NETWORK_ACCESS
+             * defined by containers w/ the same vhost and path, falling back to DEFAULT_NETWORK_ACCESS.
+             */}}
+        {{- $network_tag := $vpath_data.network_tag | default (groupByKeys $vpath_containers "Env.NETWORK_ACCESS" | first) | default $globals.config.default_network_access }}
 
         {{- $loadbalance := groupByLabel $vpath_containers "com.github.nginx-proxy.nginx-proxy.loadbalance" | keys | first }}
         {{- $keepalive := groupByLabel $vpath_containers "com.github.nginx-proxy.nginx-proxy.keepalive" | keys | first | default "auto" }}

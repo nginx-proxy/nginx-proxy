@@ -1,0 +1,148 @@
+services:
+  web1:
+    image: web
+    expose:
+      - "81"
+      - "82"
+    environment:
+      WEB_PORTS: "81 82"
+      VIRTUAL_HOST_MULTIPORTS: |-
+        multiports.nginx-proxy.example:
+          "/internal":
+            port: 81
+            dest: "/"
+            network_access: internal
+          "/default":
+            port: 82
+            dest: "/"
+        multiports-other.nginx-proxy.example:
+          "/internal":
+            port: 81
+            dest: "/"
+            network_access: external
+          "/default":
+            port: 82
+            dest: "/"
+            network_access: internal
+
+  web2:
+    image: web
+    expose:
+      - "83"
+      - "84"
+    environment:
+      WEB_PORTS: "83 84"
+      NETWORK_ACCESS: internal
+      VIRTUAL_HOST_MULTIPORTS: |-
+        multiports-env.nginx-proxy.example:
+          "/":
+            port: 83
+          "/external":
+            port: 84
+            dest: "/"
+            network_access: external
+          "/invalid":
+            port: 83
+            dest: "/"
+            network_access: intranet
+          "/false":
+            port: 83
+            dest: "/"
+            network_access: false
+          "/null":
+            port: 83
+            dest: "/"
+            network_access:
+          "/zero":
+            port: 83
+            dest: "/"
+            network_access: 0
+
+  # Both containers serve shared-first-unset.nginx-proxy.example/shared.
+  # shared-unset-first's VIRTUAL_HOST_MULTIPORTS sorts before
+  # shared-unset-second's ("port: 85" < "port: 86"), so it claims the path
+  # with no per-path network_access and falls back to NETWORK_ACCESS=internal.
+  shared-unset-first:
+    image: web
+    expose:
+      - "85"
+    environment:
+      WEB_PORTS: "85"
+      NETWORK_ACCESS: internal
+      VIRTUAL_HOST_MULTIPORTS: |-
+        shared-first-unset.nginx-proxy.example:
+          "/shared":
+            port: 85
+            dest: "/"
+
+  shared-unset-second:
+    image: web
+    expose:
+      - "86"
+    environment:
+      WEB_PORTS: "86"
+      VIRTUAL_HOST_MULTIPORTS: |-
+        shared-first-unset.nginx-proxy.example:
+          "/shared":
+            port: 86
+            dest: "/"
+            network_access: external
+
+  # Both containers serve shared-first-set.nginx-proxy.example/shared.
+  # shared-set-first's VIRTUAL_HOST_MULTIPORTS sorts before
+  # shared-set-second's ("port: 87" < "port: 88"), so its
+  # network_access: external wins over shared-set-second's NETWORK_ACCESS=internal.
+  shared-set-first:
+    image: web
+    expose:
+      - "87"
+    environment:
+      WEB_PORTS: "87"
+      VIRTUAL_HOST_MULTIPORTS: |-
+        shared-first-set.nginx-proxy.example:
+          "/shared":
+            port: 87
+            dest: "/"
+            network_access: external
+
+  shared-set-second:
+    image: web
+    expose:
+      - "88"
+    environment:
+      WEB_PORTS: "88"
+      NETWORK_ACCESS: internal
+      VIRTUAL_HOST_MULTIPORTS: |-
+        shared-first-set.nginx-proxy.example:
+          "/shared":
+            port: 88
+            dest: "/"
+
+  merged-multiports:
+    image: web
+    expose:
+      - "89"
+    environment:
+      WEB_PORTS: "89"
+      VIRTUAL_HOST_MULTIPORTS: |-
+        merged-external.nginx-proxy.example:
+          "/shared":
+            port: 89
+            dest: "/"
+            network_access: external
+        merged-unset.nginx-proxy.example:
+          "/shared":
+            port: 89
+            dest: "/"
+
+  merged-legacy:
+    image: web
+    expose:
+      - "90"
+    environment:
+      WEB_PORTS: "90"
+      NETWORK_ACCESS: internal
+      VIRTUAL_HOST: merged-external.nginx-proxy.example,merged-unset.nginx-proxy.example
+      VIRTUAL_PORT: "90"
+      VIRTUAL_PATH: "/shared"
+      VIRTUAL_DEST: "/"

@@ -65,7 +65,7 @@ For each host defined into `VIRTUAL_HOST`, the associated virtual port is retrie
 
 ### Multiple ports
 
-If your container expose more than one service on different ports and those services need to be proxied, you'll need to use the `VIRTUAL_HOST_MULTIPORTS` environment variable. This variable takes virtual host, path, port and dest definition in YAML (or JSON) form, and completely override the `VIRTUAL_HOST`, `VIRTUAL_PORT`, `VIRTUAL_PROTO`, `VIRTUAL_PATH` and `VIRTUAL_DEST` environment variables on this container.
+If your container expose more than one service on different ports and those services need to be proxied, you'll need to use the `VIRTUAL_HOST_MULTIPORTS` environment variable. This variable takes virtual host, path, port, proto, dest and network_access definition in YAML (or JSON) form, and completely override the `VIRTUAL_HOST`, `VIRTUAL_PORT`, `VIRTUAL_PROTO`, `VIRTUAL_PATH` and `VIRTUAL_DEST` environment variables on this container.
 
 The YAML syntax should be easier to write on Docker compose files, while the JSON syntax can be used for CLI invocation.
 
@@ -79,9 +79,10 @@ hostname:
     port: int
     proto: string
     dest: string
+    network_access: string
 ```
 
-For each hostname entry, `external_http_port`, `external_https_port`, `path`, `port`, `proto` and `dest` are optional and are assigned default values when missing:
+For each hostname entry, `external_http_port`, `external_https_port`, `path`, `port`, `proto`, `dest` and `network_access` are optional and are assigned default values when missing:
 
 - `external_http_port` = global `HTTP_PORT` value (default: 80)
 - `external_https_port` = global `HTTPS_PORT` value (default: 443)
@@ -89,8 +90,11 @@ For each hostname entry, `external_http_port`, `external_https_port`, `path`, `p
 - `port` = default port
 - `proto` = "http"
 - `dest` = ""
+- `network_access` = the container's `NETWORK_ACCESS` value, or the global `DEFAULT_NETWORK_ACCESS` value (default: "external")
 
 The `external_http_port` and `external_https_port` options define the external port on which the virtual host is accessible. See [Per-container external ports](#per-container-external-ports) for more details and examples.
+
+The `network_access` option restricts a single path to the internal network (`internal`) or opens it to the public internet (`external`), overriding `NETWORK_ACCESS` and `DEFAULT_NETWORK_ACCESS` for that path. See [Internet vs. Local Network Access](#internet-vs-local-network-access) for more details.
 
 > [!NOTE]
 > When multiple containers share the same hostname using different configuration methods (e.g., one using `VIRTUAL_HOST_MULTIPORTS` and another using `VIRTUAL_HOST` with `EXTERNAL_*_PORT`), the external port settings from `VIRTUAL_HOST_MULTIPORTS` take precedence for the entire virtual host. This means all paths under that hostname will use the external ports defined in `VIRTUAL_HOST_MULTIPORTS`, even paths from containers that specified different values via `EXTERNAL_*_PORT` environment variables.
@@ -351,7 +355,22 @@ When internal-only access is enabled, external clients will be denied with an `H
 
 To restrict every container to the internal network unless it says otherwise, set `DEFAULT_NETWORK_ACCESS=internal` on the `nginx-proxy` container (or on the docker-gen container in a [separate containers setup](#separate-containers)). Containers that should stay reachable from the public internet then opt out with `NETWORK_ACCESS=external`. `DEFAULT_NETWORK_ACCESS` accepts `external` (the default) or `internal`; any other value is treated as `external`, with a warning in the generated configuration.
 
-In a [separate containers setup](#separate-containers), mount the internal-network file on the nginx container at `/etc/nginx/network_internal.conf` when using `NETWORK_ACCESS=internal` or `DEFAULT_NETWORK_ACCESS=internal`. The dockergen image includes the default file, but the official nginx image does not. Without the file on nginx, nginx cannot load the generated configuration. The template checks for the file in the docker-gen container, not in nginx.
+A container using [`VIRTUAL_HOST_MULTIPORTS`](#multiple-ports) can also set `network_access` on each path, for example to expose a single public endpoint of an otherwise internal service. A path's `network_access` takes precedence over the container's `NETWORK_ACCESS`, which takes precedence over `DEFAULT_NETWORK_ACCESS`. `network_access` accepts `external` or `internal`; any other value is ignored, with a warning in the generated configuration, and the path falls back to `NETWORK_ACCESS` and `DEFAULT_NETWORK_ACCESS`. The value applies to the whole `location` block, including any other container proxied on the same host and path. When several containers serve the same host and path, `network_access` is resolved like `dest` and `proto` (from the first `VIRTUAL_HOST_MULTIPORTS` container processed for that path); `VIRTUAL_HOST` containers on the path do not set a per-path value.
+
+```yaml
+services:
+  app:
+    image: somerepo/app
+    environment:
+      NETWORK_ACCESS: internal
+      VIRTUAL_HOST_MULTIPORTS: |-
+        app.example.org:
+          "/":
+          "/webhook":
+            network_access: external
+```
+
+In a [separate containers setup](#separate-containers), mount the internal-network file on the nginx container at `/etc/nginx/network_internal.conf` when using `NETWORK_ACCESS=internal`, `DEFAULT_NETWORK_ACCESS=internal`, or per-path `network_access: internal` in `VIRTUAL_HOST_MULTIPORTS`. The dockergen image includes the default file, but the official nginx image does not. Without the file on nginx, nginx cannot load the generated configuration. The template checks for the file in the docker-gen container, not in nginx.
 
 > [!NOTE]
 > If there is a load-balancer / reverse proxy in front of `nginx-proxy` that hides the client IP (example: AWS Application/Elastic Load Balancer), you will need to use the nginx `realip` module (already installed) to extract the client's IP from the HTTP request headers. Please see the [nginx realip module configuration](http://nginx.org/en/docs/http/ngx_http_realip_module.html) for more details. This configuration can be added to a new config file and mounted in `/etc/nginx/conf.d/`.
@@ -1384,7 +1403,7 @@ docker run --detach \
 > When `nginx` and `docker-gen` run in separate containers, they **must share the same files** used by template `exists` checks and generated `include` directives.
 > `/etc/nginx/conf.d` is the bare minimum required for nginx-proxy to work, but you may also want to share `/etc/nginx/certs`, `/etc/nginx/vhost.d`, `/etc/nginx/htpasswd`, and `/usr/share/nginx/html` if you use the features that require them.
 > If these paths are not shared, `docker-gen` may render a config that does not match what `nginx` can actually read.
-> If using `NETWORK_ACCESS=internal` or `DEFAULT_NETWORK_ACCESS=internal`, provide `/etc/nginx/network_internal.conf` to the nginx container as described in [Internet vs. Local Network Access](#internet-vs-local-network-access); it is already present in the dockergen image.
+> If using `NETWORK_ACCESS=internal`, `DEFAULT_NETWORK_ACCESS=internal`, or per-path `network_access: internal` in `VIRTUAL_HOST_MULTIPORTS`, provide `/etc/nginx/network_internal.conf` to the nginx container as described in [Internet vs. Local Network Access](#internet-vs-local-network-access); it is already present in the dockergen image.
 
 Recommended shared volumes between `nginx` and `docker-gen`:
 
@@ -1529,7 +1548,7 @@ In the following tables, `<VIRTUAL_HOST>` is the value of the `VIRTUAL_HOST` env
 | [`/etc/nginx/conf.d/<custom_name>.conf`](#proxy-wide) | Proxy-wide configuration, augmenting the default proxy settings. |
 | [`/etc/nginx/toplevel.conf.d/<custom_name>.conf`](#tcp-and-udp-stream) | Custom Nginx configuration, augmenting the default Nginx settings. |
 | [`/usr/share/nginx/html/errors/50x.html`](#custom-error-page) | Custom error page for 50x errors, replacing the default error page. |
-| [`/etc/nginx/network_internal.conf`](#internet-vs-local-network-access) | Internal-network access rules used by `NETWORK_ACCESS=internal` and `DEFAULT_NETWORK_ACCESS=internal`. In a separate containers setup, provide this file to nginx; it is included in the dockergen image. |
+| [`/etc/nginx/network_internal.conf`](#internet-vs-local-network-access) | Internal-network access rules used by `NETWORK_ACCESS=internal`, `DEFAULT_NETWORK_ACCESS=internal`, and per-path `network_access: internal` in `VIRTUAL_HOST_MULTIPORTS`. In a separate containers setup, provide this file to nginx; it is included in the dockergen image. |
 
 #### Per-VIRTUAL_HOST configuration
 
