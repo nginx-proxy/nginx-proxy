@@ -349,7 +349,9 @@ deny all;
 
 When internal-only access is enabled, external clients will be denied with an `HTTP 403 Forbidden`
 
-In a [separate containers setup](#separate-containers), mount this file on the nginx container at `/etc/nginx/network_internal.conf` when using `NETWORK_ACCESS=internal`. The dockergen image includes the default file, but the official nginx image does not. Without the file on nginx, nginx cannot load the generated configuration. The template checks for the file in the docker-gen container, not in nginx.
+To restrict every container to the internal network unless it says otherwise, set `DEFAULT_NETWORK_ACCESS=internal` on the `nginx-proxy` container (or on the docker-gen container in a [separate containers setup](#separate-containers)). Containers that should stay reachable from the public internet then opt out with `NETWORK_ACCESS=external`. `DEFAULT_NETWORK_ACCESS` accepts `external` (the default) or `internal`; any other value is treated as `external`, with a warning in the generated configuration.
+
+In a [separate containers setup](#separate-containers), mount the internal-network file on the nginx container at `/etc/nginx/network_internal.conf` when using `NETWORK_ACCESS=internal` or `DEFAULT_NETWORK_ACCESS=internal`. The dockergen image includes the default file, but the official nginx image does not. Without the file on nginx, nginx cannot load the generated configuration. The template checks for the file in the docker-gen container, not in nginx.
 
 > [!NOTE]
 > If there is a load-balancer / reverse proxy in front of `nginx-proxy` that hides the client IP (example: AWS Application/Elastic Load Balancer), you will need to use the nginx `realip` module (already installed) to extract the client's IP from the HTTP request headers. Please see the [nginx realip module configuration](http://nginx.org/en/docs/http/ngx_http_realip_module.html) for more details. This configuration can be added to a new config file and mounted in `/etc/nginx/conf.d/`.
@@ -1382,7 +1384,7 @@ docker run --detach \
 > When `nginx` and `docker-gen` run in separate containers, they **must share the same files** used by template `exists` checks and generated `include` directives.
 > `/etc/nginx/conf.d` is the bare minimum required for nginx-proxy to work, but you may also want to share `/etc/nginx/certs`, `/etc/nginx/vhost.d`, `/etc/nginx/htpasswd`, and `/usr/share/nginx/html` if you use the features that require them.
 > If these paths are not shared, `docker-gen` may render a config that does not match what `nginx` can actually read.
-> If using `NETWORK_ACCESS=internal`, provide `/etc/nginx/network_internal.conf` to the nginx container as described in [Internet vs. Local Network Access](#internet-vs-local-network-access); it is already present in the dockergen image.
+> If using `NETWORK_ACCESS=internal` or `DEFAULT_NETWORK_ACCESS=internal`, provide `/etc/nginx/network_internal.conf` to the nginx container as described in [Internet vs. Local Network Access](#internet-vs-local-network-access); it is already present in the dockergen image.
 
 Recommended shared volumes between `nginx` and `docker-gen`:
 
@@ -1444,6 +1446,7 @@ Configuration available either on the nginx-proxy container, or the docker-gen c
 | [`ACME_HTTP_CHALLENGE_ACCEPT_UNKNOWN_HOST`](#ssl-support-using-an-acme-ca) | `false` |
 | [`DEBUG_ENDPOINT`](#debug-endpoint) | `false` |
 | [`DEFAULT_HOST`](#default-host) | no default value |
+| [`DEFAULT_NETWORK_ACCESS`](#internet-vs-local-network-access) | `external` |
 | [`DEFAULT_ROOT`](#default_root) | `404` |
 | [`DHPARAM_SKIP`](#diffie-hellman-groups) | `false` |
 | [`DHPARAM_BITS`](#diffie-hellman-groups) | `4096` |
@@ -1497,7 +1500,7 @@ Configuration available on each proxied container, either by environment variabl
 | [`HTTPS_METHOD`](#how-ssl-support-works) | n/a | global (proxy) value |
 | n/a | [`com.github.nginx-proxy.nginx-proxy.keepalive`](#upstream-server-http-keep-alive-support) | `auto` |
 | n/a | [`com.github.nginx-proxy.nginx-proxy.loadbalance`](#upstream-server-http-load-balancing-support) | no default value |
-| [`NETWORK_ACCESS`](#internet-vs-local-network-access) | n/a | `external` |
+| [`NETWORK_ACCESS`](#internet-vs-local-network-access) | n/a | global (proxy) `DEFAULT_NETWORK_ACCESS` value |
 | n/a | [`com.github.nginx-proxy.nginx-proxy.non-get-redirect`](#how-ssl-support-works) | global (proxy) value |
 | n/a | [`com.github.nginx-proxy.nginx-proxy.ocsp-stapling.enable`](#ocsp-stapling) | global (proxy) value |
 | [`SERVER_TOKENS`](#per-virtual_host-server_tokens-configuration) | n/a | no default value |
@@ -1526,7 +1529,7 @@ In the following tables, `<VIRTUAL_HOST>` is the value of the `VIRTUAL_HOST` env
 | [`/etc/nginx/conf.d/<custom_name>.conf`](#proxy-wide) | Proxy-wide configuration, augmenting the default proxy settings. |
 | [`/etc/nginx/toplevel.conf.d/<custom_name>.conf`](#tcp-and-udp-stream) | Custom Nginx configuration, augmenting the default Nginx settings. |
 | [`/usr/share/nginx/html/errors/50x.html`](#custom-error-page) | Custom error page for 50x errors, replacing the default error page. |
-| [`/etc/nginx/network_internal.conf`](#internet-vs-local-network-access) | Internal-network access rules used by `NETWORK_ACCESS=internal`. In a separate containers setup, provide this file to nginx; it is included in the dockergen image. |
+| [`/etc/nginx/network_internal.conf`](#internet-vs-local-network-access) | Internal-network access rules used by `NETWORK_ACCESS=internal` and `DEFAULT_NETWORK_ACCESS=internal`. In a separate containers setup, provide this file to nginx; it is included in the dockergen image. |
 
 #### Per-VIRTUAL_HOST configuration
 

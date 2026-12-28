@@ -43,6 +43,14 @@
 {{- $_ := set $config "log_format" $globals.Env.LOG_FORMAT }}
 {{- $_ := set $config "log_format_escape" $globals.Env.LOG_FORMAT_ESCAPE }}
 
+{{- $default_network_access := $globals.Env.DEFAULT_NETWORK_ACCESS | default "external" }}
+{{- if not (eq $default_network_access "external" "internal") }}
+# /!\ WARNING: DEFAULT_NETWORK_ACCESS must be "external" or "internal", got {{ printf "%q" $default_network_access }}.
+#              Falling back to "external".
+    {{- $default_network_access = "external" }}
+{{- end }}
+{{- $_ := set $config "default_network_access" $default_network_access }}
+
 {{- $_ := set $globals "config" $config }}
 
 {{- $_ := set $globals "vhosts" (dict) }}
@@ -740,8 +748,8 @@ proxy_set_header Proxy "";
             {{ $vpath_containers = concat $vpath_containers $vport_containers }}
         {{- end }}
 
-        {{- /* Get the NETWORK_ACCESS defined by containers w/ the same vhost, falling back to "external". */}}
-        {{- $network_tag := groupByKeys $vpath_containers "Env.NETWORK_ACCESS" | first | default "external" }}
+        {{- /* Get the NETWORK_ACCESS defined by containers w/ the same vhost, falling back to DEFAULT_NETWORK_ACCESS. */}}
+        {{- $network_tag := groupByKeys $vpath_containers "Env.NETWORK_ACCESS" | first | default $globals.config.default_network_access }}
 
         {{- $loadbalance := groupByLabel $vpath_containers "com.github.nginx-proxy.nginx-proxy.loadbalance" | keys | first }}
         {{- $keepalive := groupByLabel $vpath_containers "com.github.nginx-proxy.nginx-proxy.keepalive" | keys | first | default "auto" }}

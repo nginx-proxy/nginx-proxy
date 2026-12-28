@@ -1,0 +1,12 @@
+services:
+  nginx-proxy:
+    environment:
+      DEFAULT_NETWORK_ACCESS: intranet
+
+  web1:
+    image: web
+    expose:
+      - "81"
+    environment:
+      WEB_PORTS: "81"
+      VIRTUAL_HOST: web1.nginx-proxy.example
