@@ -1461,7 +1461,7 @@ Configuration available either on the nginx-proxy container, or the docker-gen c
 | [`LOG_FORMAT`](#custom-log-format) | no default value |
 | [`LOG_FORMAT_ESCAPE`](#log-format-escaping) | no default value |
 | [`LOG_JSON`](#json-log-format) | `false` |
-| [`NGINX_CONTAINER_LABEL`](#network-segregation) | `com.github.nginx-proxy.nginx-proxy.nginx` |
+| [`NGINX_CONTAINER_LABEL`](#separate-containers) | `com.github.nginx-proxy.nginx-proxy.nginx` |
 | [`NON_GET_REDIRECT`](#how-ssl-support-works) | `301` |
 | [`PREFER_IPV6_NETWORK`](#ipv6-docker-networks) | `false` |
 | [`RESOLVERS`](#custom-dns-resolvers) | no default value |
