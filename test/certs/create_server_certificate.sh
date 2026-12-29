@@ -141,7 +141,7 @@ if ! [[ -f "$DIR/ca-root.crt" ]]; then
 	echo "> Create a CA root certificate: $DIR/ca-root.crt"
 	openssl req -config /ca/openssl.cnf \
 	-key ca-root.key \
-	-new -x509 -days 3650 -subj "/O=nginx-proxy test suite/CN=www.nginx-proxy.tld" -extensions v3_ca \
+	-new -x509 -days 7300 -subj "/O=nginx-proxy test suite/CN=www.nginx-proxy.tld" -extensions v3_ca \
 	-out ca-root.crt
 	[[ $? -eq 0 ]] || exitfail failed to generate CA root certificate
 
