@@ -63,15 +63,17 @@ function _resolvers() {
 	# Compute the DNS resolvers for use in the templates - if the IP contains ":", it's IPv6 and must be enclosed in []
 	RESOLVERS=$(awk '$1 == "nameserver" {print ($2 ~ ":")? "["$2"]": $2}' ORS=' ' /etc/resolv.conf | sed 's/ *$//g'); export RESOLVERS
 
-	SCOPED_IPV6_REGEX='\[fe80:(:[0-9a-fA-F]{0,4}){0,4}%[0-9a-zA-Z]{1,}\]'
+	SCOPED_IPV6_REGEX='\[[fF][eE]80(:[0-9a-fA-F]{0,4}){1,7}%[0-9a-zA-Z._-]{1,}\]'
+
+	if [[ ${RESOLVERS} =~ ${SCOPED_IPV6_REGEX} ]]; then
+		echo -n 'Warning: Scoped IPv6 addresses removed from resolvers: ' >&2
+		echo "${RESOLVERS}" | grep -Eo "$SCOPED_IPV6_REGEX" | paste -s -d ' ' >&2
+		RESOLVERS=$(echo "${RESOLVERS}" | sed -r "s/${SCOPED_IPV6_REGEX}//g" | xargs echo -n); export RESOLVERS
+	fi
 
 	if [[ -z ${RESOLVERS} ]]; then
 		echo 'Warning: unable to determine DNS resolvers for nginx' >&2
 		unset RESOLVERS
-	elif [[ ${RESOLVERS} =~ ${SCOPED_IPV6_REGEX} ]]; then
-		echo -n 'Warning: Scoped IPv6 addresses removed from resolvers: ' >&2
-		echo "${RESOLVERS}" | grep -Eo "$SCOPED_IPV6_REGEX" | paste -s -d ' ' >&2
-		RESOLVERS=$(echo "${RESOLVERS}" | sed -r "s/${SCOPED_IPV6_REGEX}//g" | xargs echo -n); export RESOLVERS
 	fi
 }
 
